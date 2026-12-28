@@ -430,6 +430,15 @@ triggers:
 conditions:
   - "{{ button_event != '' }}"
   - "{{ integration_id not in ['zha', 'dcz'] or source_device == controller_id or source_device in additional_zigbee_devices }}"
+  # Matter can restore the previous button event when the bridge reconnects.
+  - >-
+    {% if integration_id == 'mtr' %}
+      {% set event_time = as_datetime(source_state, none) %}
+      {{ event_time is not none and
+         0 <= (trigger.to_state.last_changed - event_time).total_seconds() <= 5 }}
+    {% else %}
+      {{ true }}
+    {% endif %}
   - >-
     {{ integration_id != 'mtr' or button_event not in ['up-short', 'down-short']
        or trigger.to_state.attributes.get('event_type') == 'short_release' }}
@@ -476,7 +485,8 @@ actions:
                           - trigger: template
                             enabled: "{{ integration_id == 'mtr' }}"
                             value_template: >-
-                              {{ states(source_entity) != source_state
+                              {% set event_time = as_datetime(states(source_entity), none) %}
+                              {{ event_time is not none and event_time > as_datetime(source_state)
                                  and state_attr(source_entity, 'event_type') == 'short_release' }}
                         timeout:
                           milliseconds: '{{ helper_double_press_delay }}'
@@ -555,7 +565,8 @@ actions:
                           - trigger: template
                             enabled: "{{ integration_id == 'mtr' }}"
                             value_template: >-
-                              {{ states(source_entity) != source_state
+                              {% set event_time = as_datetime(states(source_entity), none) %}
+                              {{ event_time is not none and event_time > as_datetime(source_state)
                                  and state_attr(source_entity, 'event_type') == 'short_release' }}
                         timeout:
                           milliseconds: '{{ helper_double_press_delay }}'
@@ -642,7 +653,8 @@ actions:
                                     - trigger: template
                                       enabled: "{{ integration_id == 'mtr' }}"
                                       value_template: >-
-                                        {{ states(source_entity) != source_state
+                                        {% set event_time = as_datetime(states(source_entity), none) %}
+                                        {{ event_time is not none and event_time > as_datetime(source_state)
                                            and state_attr(source_entity, 'event_type') == 'long_release' }}
                                   timeout:
                                     milliseconds: !input helper_long_press_delay
@@ -708,7 +720,8 @@ actions:
                                     - trigger: template
                                       enabled: "{{ integration_id == 'mtr' }}"
                                       value_template: >-
-                                        {{ states(source_entity) != source_state
+                                        {% set event_time = as_datetime(states(source_entity), none) %}
+                                        {{ event_time is not none and event_time > as_datetime(source_state)
                                            and state_attr(source_entity, 'event_type') == 'long_release' }}
                                   timeout:
                                     milliseconds: !input helper_long_press_delay
