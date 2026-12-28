@@ -1,0 +1,119 @@
+blueprint:
+  name: Controller - IKEA BILRESA Dual Button (Matter)
+  description: >
+    Use one or more BILRESA dual-button remotes with the same actions.
+    Add each remote's first button to Up buttons and its second button to Down
+    buttons. Double presses are reported by the remote. Each gesture also emits
+    an ahb_controller_event with the originating device ID for use with hooks.
+  domain: automation
+  source_url: https://github.com/RustedAperture/ha_blueprints/blob/main/blueprints/controllers/ikea_bilresa_dual_button/ikea_bilresa_dual_button.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    matter_button_up_events:
+      name: Up buttons
+      selector:
+        entity:
+          filter:
+            - integration: matter
+              domain: event
+              device_class: button
+          multiple: true
+    matter_button_down_events:
+      name: Down buttons
+      selector:
+        entity:
+          filter:
+            - integration: matter
+              domain: event
+              device_class: button
+          multiple: true
+    action_button_up_short:
+      name: Up button · Single press
+      default: []
+      selector:
+        action:
+    action_button_up_double:
+      name: Up button · Double press
+      default: []
+      selector:
+        action:
+    action_button_up_long:
+      name: Up button · Hold
+      default: []
+      selector:
+        action:
+    action_button_up_release:
+      name: Up button · Release after hold
+      default: []
+      selector:
+        action:
+    action_button_down_short:
+      name: Down button · Single press
+      default: []
+      selector:
+        action:
+    action_button_down_double:
+      name: Down button · Double press
+      default: []
+      selector:
+        action:
+    action_button_down_long:
+      name: Down button · Hold
+      default: []
+      selector:
+        action:
+    action_button_down_release:
+      name: Down button · Release after hold
+      default: []
+      selector:
+        action:
+
+mode: queued
+
+triggers:
+  # The entity timestamp changes even when the next press has the same event type.
+  - trigger: state
+    id: up
+    entity_id: !input matter_button_up_events
+    not_from: unavailable
+    not_to: [unknown, unavailable]
+  - trigger: state
+    id: down
+    entity_id: !input matter_button_down_events
+    not_from: unavailable
+    not_to: [unknown, unavailable]
+
+variables:
+  gesture_by_event:
+    multi_press_1: short
+    multi_press_2: double
+    long_press: long
+    long_release: release
+  gesture: "{{ gesture_by_event.get(trigger.to_state.attributes.get('event_type'), '') if trigger.to_state is defined else '' }}"
+
+conditions:
+  - "{{ gesture != '' }}"
+
+actions:
+  - event: ahb_controller_event
+    event_data:
+      controller: "{{ device_id(trigger.entity_id) }}"
+      action: "button_{{ trigger.id }}_{{ gesture }}"
+  - choose:
+      - conditions: "{{ trigger.id == 'up' and gesture == 'short' }}"
+        sequence: !input action_button_up_short
+      - conditions: "{{ trigger.id == 'up' and gesture == 'double' }}"
+        sequence: !input action_button_up_double
+      - conditions: "{{ trigger.id == 'up' and gesture == 'long' }}"
+        sequence: !input action_button_up_long
+      - conditions: "{{ trigger.id == 'up' and gesture == 'release' }}"
+        sequence: !input action_button_up_release
+      - conditions: "{{ trigger.id == 'down' and gesture == 'short' }}"
+        sequence: !input action_button_down_short
+      - conditions: "{{ trigger.id == 'down' and gesture == 'double' }}"
+        sequence: !input action_button_down_double
+      - conditions: "{{ trigger.id == 'down' and gesture == 'long' }}"
+        sequence: !input action_button_down_long
+      - conditions: "{{ trigger.id == 'down' and gesture == 'release' }}"
+        sequence: !input action_button_down_release
