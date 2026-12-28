@@ -8,6 +8,7 @@ blueprint:
     Allows to optionally loop an action on a button long press.
     Allows for Virtual Double Presses. Needs to be enabled in blueprint.
     Supports Zigbee2MQTT, ZHA, deCONZ, Matter.
+    Supports the Matter BILRESA dual button for single presses and holds.
     Original blueprint by [EPMatt](https://github.com/EPMatt), from the [Awesome HA Blueprints project](https://github.com/EPMatt/awesome-ha-blueprints/blob/main/blueprints/controllers/ikea_e2201/ikea_e2201.yaml).
     Matter support added by [@RustedAperture](https://github.com/RustedAperture).
 
@@ -58,6 +59,9 @@ blueprint:
             - integration: matter
               manufacturer: IKEA of Sweden
               model: RODRET Dimmer
+            - integration: matter
+              manufacturer: IKEA of Sweden
+              model: BILRESA dual button
           multiple: false
     matter_options_section:
       name: Matter options
@@ -254,10 +258,10 @@ variables:
     mtr:
       # source: https://github.com/home-assistant/core/blob/dev/homeassistant/components/matter/event.py
       # Matter Generic Switch events exposed as Home Assistant event entities.
-      button_up_short: [short_release]
+      button_up_short: [short_release, multi_press_1]
       button_up_long: [long_press]
       button_up_release: [long_release]
-      button_down_short: [short_release]
+      button_down_short: [short_release, multi_press_1]
       button_down_long: [long_press]
       button_down_release: [long_release]
   # pre-choose actions for buttons based on configured integration
@@ -407,11 +411,12 @@ triggers:
       device_id: !input controller_device
       event: '2003'
   # triggers for Matter event entities
+  # The timestamp changes on consecutive presses even when event_type is the same.
   - trigger: state
     id: mtr-button-up-short
     entity_id: !input matter_button_up_event
-    attribute: event_type
-    to: short_release
+    not_from: unavailable
+    not_to: [unknown, unavailable]
   - trigger: state
     id: mtr-button-up-long
     entity_id: !input matter_button_up_event
@@ -425,8 +430,8 @@ triggers:
   - trigger: state
     id: mtr-button-down-short
     entity_id: !input matter_button_down_event
-    attribute: event_type
-    to: short_release
+    not_from: unavailable
+    not_to: [unknown, unavailable]
   - trigger: state
     id: mtr-button-down-long
     entity_id: !input matter_button_down_event
@@ -455,7 +460,13 @@ conditions:
         {{ trigger.to_state.attributes.event_type }}
         {%- endif -%}
         {%- endset -%}
-        {{ trigger_action not in ["","None","unknown"] }}
+        {%- if trigger.id == "mtr-button-up-short" -%}
+          {{ trigger_action in button_up_short }}
+        {%- elif trigger.id == "mtr-button-down-short" -%}
+          {{ trigger_action in button_down_short }}
+        {%- else -%}
+          {{ trigger_action not in ["","None","unknown"] }}
+        {%- endif -%}
 #
 # Actions Block
 actions:
